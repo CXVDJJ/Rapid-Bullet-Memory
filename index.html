@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Number Memory Game</title>
+  <style>
+    :root {
+      --bg: #10131a;
+      --panel: #191e29;
+      --text: #f7f8fb;
+      --muted: #9ca6ba;
+      --accent: #6ea8fe;
+      --green: #25c06d;
+      --red: #ef4f5f;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      transition: background-color 700ms ease;
+    }
+
+    body.flash-correct {
+      background-color: var(--green);
+      transition: background-color 80ms ease;
+    }
+
+    body.flash-wrong {
+      background-color: var(--red);
+      transition: background-color 80ms ease;
+    }
+
+    .game {
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: 90px 1fr 90px;
+      position: relative;
+      padding: 24px;
+    }
+
+    .top-bar,
+    .bottom-bar {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .status {
+      justify-self: start;
+      min-width: 110px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .status.correct {
+      color: #71efa6;
+    }
+
+    .status.wrong {
+      color: #ff8c98;
+    }
+
+    .correct-number,
+    .your-number,
+    .level-label {
+      text-align: center;
+      font-size: clamp(1rem, 2vw, 1.3rem);
+      color: var(--muted);
+    }
+
+    .correct-number strong,
+    .your-number strong,
+    .level-label strong {
+      color: var(--text);
+    }
+
+    .center-area {
+      display: grid;
+      place-items: center;
+    }
+
+    .card {
+      width: min(680px, 92vw);
+      min-height: 320px;
+      padding: 36px;
+      border-radius: 28px;
+      background: rgba(25, 30, 41, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.35);
+      display: grid;
+      place-items: center;
+      text-align: center;
+    }
+
+    .number-display {
+      font-size: clamp(5rem, 18vw, 11rem);
+      line-height: 1;
+      font-weight: 900;
+      letter-spacing: -0.05em;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .prompt {
+      width: min(460px, 100%);
+    }
+
+    .prompt h1 {
+      margin: 0 0 14px;
+      font-size: clamp(1.7rem, 4vw, 2.5rem);
+    }
+
+    .prompt p {
+      margin: 0 0 24px;
+      color: var(--muted);
+      font-size: 1.05rem;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    input {
+      width: 100%;
+      min-width: 0;
+      padding: 16px 18px;
+      border-radius: 15px;
+      border: 2px solid rgba(255, 255, 255, 0.12);
+      outline: none;
+      background: #0d1017;
+      color: var(--text);
+      font-size: 1.35rem;
+      text-align: center;
+      letter-spacing: 0.18em;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      transition: border-color 150ms ease, transform 150ms ease;
+    }
+
+    input:focus {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    button {
+      border: 0;
+      border-radius: 15px;
+      padding: 0 24px;
+      min-height: 58px;
+      color: #07111f;
+      background: var(--accent);
+      font-size: 1rem;
+      font-weight: 900;
+      cursor: pointer;
+      transition: transform 150ms ease, filter 150ms ease;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.08);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    .result-panel {
+      width: min(540px, 100%);
+    }
+
+    .result-panel h1 {
+      margin: 0 0 10px;
+      font-size: clamp(2rem, 5vw, 3.4rem);
+    }
+
+    .result-panel p {
+      margin: 0 0 24px;
+      color: var(--muted);
+      font-size: 1.05rem;
+    }
+
+    .result-button {
+      min-width: 150px;
+      padding: 15px 28px;
+    }
+
+    .wrong-digit {
+      display: inline-block;
+      color: #fff;
+      background: var(--red);
+      border-radius: 5px;
+      padding: 0 3px;
+      margin: 0 1px;
+    }
+
+    .missing-digit {
+      display: inline-block;
+      color: #fff;
+      background: #b43b47;
+      border-radius: 5px;
+      padding: 0 4px;
+      margin: 0 1px;
+      opacity: 0.9;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 620px) {
+      .game {
+        grid-template-rows: 115px 1fr 100px;
+        padding: 16px;
+      }
+
+      .top-bar,
+      .bottom-bar {
+        grid-template-columns: 1fr;
+        justify-items: center;
+      }
+
+      .status {
+        justify-self: center;
+      }
+
+      .card {
+        padding: 26px 20px;
+      }
+
+      .input-row {
+        flex-direction: column;
+      }
+
+      button {
+        padding: 15px 24px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="game">
+    <header class="top-bar">
+      <div id="status" class="status"></div>
+      <div id="correctNumber" class="correct-number"></div>
+      <div></div>
+    </header>
+
+    <section class="center-area">
+      <div class="card">
+        <div id="startPanel" class="result-panel">
+          <h1>Rapid Bullet Memory</h1>
+          <p>Memorize each digit within 500ms, then type the complete sequence.</p>
+          <button id="startButton" class="result-button">Start</button>
+        </div>
+
+        <div id="numberDisplay" class="number-display hidden"></div>
+
+        <div id="inputPanel" class="prompt hidden">
+          <h1>Type the numbers</h1>
+          <p>Enter the sequence in the same order.</p>
+          <form id="answerForm" class="input-row" autocomplete="off">
+            <input
+              id="answerInput"
+              type="text"
+              inputmode="numeric"
+              pattern="[0-9]*"
+              aria-label="Enter the number sequence"
+            />
+            <button type="submit">Check</button>
+          </form>
+        </div>
+
+        <div id="resultPanel" class="result-panel hidden">
+          <h1 id="resultTitle"></h1>
+          <p id="resultMessage"></p>
+          <button id="actionButton" class="result-button"></button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="bottom-bar">
+      <div></div>
+      <div id="yourNumber" class="your-number"></div>
+      <div id="levelLabel" class="level-label"></div>
+    </footer>
+  </main>
+
+  <script>
+    const DISPLAY_TIME = 500;
+    const GAP_TIME = 40;
+
+    const startPanel = document.getElementById('startPanel');
+    const startButton = document.getElementById('startButton');
+    const numberDisplay = document.getElementById('numberDisplay');
+    const inputPanel = document.getElementById('inputPanel');
+    const answerForm = document.getElementById('answerForm');
+    const answerInput = document.getElementById('answerInput');
+    const resultPanel = document.getElementById('resultPanel');
+    const resultTitle = document.getElementById('resultTitle');
+    const resultMessage = document.getElementById('resultMessage');
+    const actionButton = document.getElementById('actionButton');
+    const status = document.getElementById('status');
+    const correctNumber = document.getElementById('correctNumber');
+    const yourNumber = document.getElementById('yourNumber');
+    const levelLabel = document.getElementById('levelLabel');
+
+    let level = 1;
+    let sequence = [];
+    let gameState = 'start';
+
+    const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+    function randomDigit() {
+      return Math.floor(Math.random() * 10).toString();
+    }
+
+    function createSequence(length) {
+      return Array.from({ length }, randomDigit);
+    }
+
+    function resetPanels() {
+      startPanel.classList.add('hidden');
+      numberDisplay.classList.add('hidden');
+      inputPanel.classList.add('hidden');
+      resultPanel.classList.add('hidden');
+      status.textContent = '';
+      status.className = 'status';
+      correctNumber.textContent = '';
+      yourNumber.textContent = '';
+      answerInput.value = '';
+    }
+
+    async function startLevel() {
+      gameState = 'showing';
+      resetPanels();
+      levelLabel.innerHTML = `<strong>Level ${level}</strong>`;
+      sequence = createSequence(level);
+
+      await wait(350);
+
+      for (let i = 0; i < sequence.length; i++) {
+        numberDisplay.textContent = sequence[i];
+        numberDisplay.classList.remove('hidden');
+        await wait(DISPLAY_TIME);
+
+        numberDisplay.classList.add('hidden');
+        if (i < sequence.length - 1) {
+          await wait(GAP_TIME);
+        }
+      }
+
+      gameState = 'input';
+      inputPanel.classList.remove('hidden');
+      answerInput.removeAttribute('maxlength');
+      answerInput.focus();
+    }
+
+    function flashBackground(type) {
+      const flashClass = type === 'correct' ? 'flash-correct' : 'flash-wrong';
+      document.body.classList.add(flashClass);
+
+      setTimeout(() => {
+        document.body.classList.remove(flashClass);
+      }, 130);
+    }
+
+    function escapeHtml(text) {
+      return text
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#039;');
+    }
+
+    function highlightedAnswer(userAnswer, correctAnswer) {
+      const maxLength = Math.max(userAnswer.length, correctAnswer.length);
+      let html = '';
+
+      for (let i = 0; i < maxLength; i++) {
+        const typed = userAnswer[i];
+        const correct = correctAnswer[i];
+
+        if (typed === undefined) {
+          html += '<span class="missing-digit">_</span>';
+        } else if (typed !== correct) {
+          html += `<span class="wrong-digit">${escapeHtml(typed)}</span>`;
+        } else {
+          html += escapeHtml(typed);
+        }
+      }
+
+      return html || '<span class="missing-digit">_</span>';
+    }
+
+    function showResult(isCorrect, userAnswer) {
+      gameState = 'result';
+      inputPanel.classList.add('hidden');
+      resultPanel.classList.remove('hidden');
+
+      const correctAnswer = sequence.join('');
+      correctNumber.innerHTML = `Correct number: <strong>${correctAnswer}</strong>`;
+
+      if (isCorrect) {
+        status.textContent = 'Correct';
+        status.classList.add('correct');
+        yourNumber.innerHTML = `Your number: <strong>${escapeHtml(userAnswer)}</strong>`;
+        resultTitle.textContent = 'Correct!';
+        resultMessage.textContent = `You completed level ${level}.`;
+        actionButton.textContent = 'Next';
+        actionButton.dataset.action = 'next';
+        flashBackground('correct');
+      } else {
+        status.textContent = 'Wrong';
+        status.classList.add('wrong');
+        yourNumber.innerHTML = `Your number: <strong>${highlightedAnswer(userAnswer, correctAnswer)}</strong>`;
+        resultTitle.textContent = 'Wrong!';
+        resultMessage.textContent = `The correct sequence was ${correctAnswer}.`;
+        actionButton.textContent = 'Restart';
+        actionButton.dataset.action = 'restart';
+        flashBackground('wrong');
+      }
+
+      actionButton.focus();
+    }
+
+    answerInput.addEventListener('input', () => {
+      answerInput.value = answerInput.value.replace(/\D/g, '');
+    });
+
+    answerForm.addEventListener('submit', event => {
+      event.preventDefault();
+      if (gameState !== 'input') return;
+
+      const userAnswer = answerInput.value;
+      const correctAnswer = sequence.join('');
+      showResult(userAnswer === correctAnswer, userAnswer);
+    });
+
+    function showStartScreen() {
+      level = 1;
+      gameState = 'start';
+      resetPanels();
+      startPanel.classList.remove('hidden');
+      levelLabel.textContent = '';
+      startButton.focus();
+    }
+
+    actionButton.addEventListener('click', () => {
+      if (actionButton.dataset.action === 'next') {
+        level += 1;
+        startLevel();
+      } else {
+        showStartScreen();
+      }
+    });
+
+    startButton.addEventListener('click', () => {
+      startLevel();
+    });
+
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && gameState === 'start') {
+        event.preventDefault();
+        startButton.click();
+      }
+    });
+  </script>
+</body>
+</html>
